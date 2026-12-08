@@ -59,7 +59,7 @@ Check mode: **`SA-S4R_query_nk_demo_state`**. Agentic analysis: [AGENTS.md](../s
 
 ### 2. Splunk Initialization Container (splunk-init)
 
-- **Image**: `alpine:3.24` (installs `curl`, `jq`, and `bash` at container start)
+- **Image**: `alpine:3.25` (installs `curl`, `jq`, and `bash` at container start)
 - **Purpose**: Runs initialization setup script after Splunk is healthy
 - **Dependency**: Waits for `so1` service to be healthy
 - **Restart Policy**: No (runs once and stops)
