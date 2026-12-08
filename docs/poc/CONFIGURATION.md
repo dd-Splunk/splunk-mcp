@@ -7,7 +7,7 @@
 | 1924 | SA-Eventgen (sample data / Eventgen modinput) | 8.2.2 |
 | 4353 | Config Explorer (optional UI utility) | 1.8.26 (Splunkbase lists Splunk up to 10.4; runs on 10.6 but not declared) |
 | 7931 | Splunk MCP Server (required for `/services/mcp`) | 2.2.0 (token API changed in 2.1; 2.2 defaults tokens to 30 days and keys to 90 days; upgraded installs must enable `splunk_submit_query`, `splunk_get_query_results`, and `splunk_cancel_query`; see [Encrypted bearer token](#encrypted-bearer-token-this-repo)) |
-| 7245 | Splunk AI Assistant | 2.3.6 |
+| 7245 | Splunk AI Assistant | 2.4.0 (Splunkbase lists Splunk 10.4–10.8; 2.4 moves Cloud Connected onboarding to the Splunk Cloud Connect app 2.0+, and existing Cloud Connected tenants must be set up anew) |
 | — | SA-S4R (this repo) | GitHub Release [`latest`](https://github.com/dd-Splunk/splunk-mcp/releases/download/latest/SA-S4R.spl) |
 
 Check current Splunkbase releases: `https://splunkbase.splunk.com/api/v1/app/<id>/release/` (first entry is latest). Update the `/release/VERSION/` segment in **`compose.yml`** when bumping.
