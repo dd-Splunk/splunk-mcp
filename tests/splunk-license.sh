@@ -15,7 +15,7 @@ grep -qE '^      - \./licenses:/opt/splunk-licenses:ro$' compose.yml \
   || die "compose.yml does not mount ./licenses read-only at /opt/splunk-licenses"
 grep -qE '^      SPLUNK_LICENSE_URI:$' compose.yml \
   || die "compose.yml must pass SPLUNK_LICENSE_URI through unset (no default value)"
-grep -vE '^[[:space:]]*#' compose.yml | grep -qE 'splunk\.lic' && die "compose.yml must not hard-code splunk.lic"
+grep -qE 'splunk\.lic' < <(grep -vE '^[[:space:]]*#' compose.yml) && die "compose.yml must not hard-code splunk.lic"
 
 # --- git: licenses stay out of the repo, README stays in -------------------------------------
 git check-ignore -q licenses/splunk.lic || die "licenses/splunk.lic is not gitignored"

@@ -17,7 +17,7 @@ Check current Splunkbase releases: `https://splunkbase.splunk.com/api/v1/app/<id
 Use this when changing the Splunk Enterprise image, Splunkbase app pins, or the `mcp-remote` bridge package.
 
 1. **Splunk image**
-   - Update **`SPLUNK_IMAGE`** in **`config.env`**. Compose requires that value (`${SPLUNK_IMAGE:?…}`).
+   - Update **`SPLUNK_IMAGE`** in **`config.env`**. Compose requires that value (`${SPLUNK_IMAGE:?…}`). Then run **`make pull`** (not a bare `docker compose pull`, which does not read `config.env`) and **`make up`** to recreate the containers. The `alpine` image of `splunk-init` is pinned in **`compose.yml`**; `make pull` fetches it too.
    - For Cursor Cloud or any persistent Docker volume created by another major version, run **`./scripts/cloud-bootstrap.sh --wipe`** or **`make clean-y`** before the first boot to avoid stale KVStore data.
 2. **Splunkbase apps**
    - Run **`make check-splunkbase-pins`** (or open `https://splunkbase.splunk.com/api/v1/app/<id>/release/` — first `name` is latest).
@@ -174,8 +174,9 @@ Changing the keychain password does not change a running stack: Splunk reads the
 | ------ | -------- |
 | `env` | Write `.env` from keychain items `S4R-demo` + `splunkbase` (macOS). **`ENV_FORCE=1`** overwrites |
 | `up` | `scripts/compose-up.sh` (`.env`, the process environment, or on macOS a `.env` built from the keychain; **`splunk-init`** registers SA-S4R tools), then `update-all` (`MCP_UPDATE_ON_BOOT`, default `cursor claude-code`) |
-| `config` | Print `docker compose config` after the same secret and `config.env` load as `up`. `SPLUNK_ADMIN_PASSWORD`, Splunkbase user/password, and `SPLUNK_SPLUNKER_PASSWORD` are shown as `<set>` |
+| `config` | Print `docker compose config` after the same `config.env` and secret load as `up`, so it works like the plain Compose command but resolves `SPLUNK_IMAGE` and `TZ`. `SPLUNK_ADMIN_PASSWORD`, Splunkbase user/password, and `SPLUNK_SPLUNKER_PASSWORD` are shown as `<set>`; a missing one is shown as `""` with a warning on stderr, and no `.env` is required. `make config STRICT=1` exits non-zero when any of them is missing |
 | `down` | `scripts/mcp-client.sh park all` (no secrets), then `docker compose down`. `config.env` must be present so Compose can read `SPLUNK_IMAGE` and `TZ` |
+| `pull` | `docker compose pull` with `SPLUNK_IMAGE` and `TZ` from `config.env` (exported by the Makefile). No secrets needed. Run **`make up`** afterwards to recreate containers on a changed image. Do not run a bare `docker compose pull`: Compose reads only `.env`, so it fails with *required variable SPLUNK_IMAGE is missing a value* |
 | `park-mcp-clients` | `scripts/mcp-client.sh park all` — remove `splunk-mcp-server` from client configs |
 | `update-mcp-clients` | `scripts/mcp-client.sh update-all` for cursor, claude, claude-code (one mint) |
 | `update-mcp-client` | One client: `MCP_CLIENT=claude\|claude-code\|cursor` |

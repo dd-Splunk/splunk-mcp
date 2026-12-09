@@ -13,7 +13,7 @@ MCP_UPDATE_ON_BOOT ?= cursor claude-code
 include config.env
 export ENV_OUT DC SPLUNK_IMAGE TZ
 
-.PHONY: help env up down restart clean clean-y logs status config demo-prep verify cloud-bootstrap \
+.PHONY: help env up down restart pull clean clean-y logs status config demo-prep verify cloud-bootstrap \
 	park-mcp-clients update-mcp-clients update-mcp-client verify-mcp-remote mcp-auth-failures \
 	s4r-attack-nk-enable s4r-attack-nk-disable s4r-attack-nk-status \
 	check-splunkbase-pins license marp-preview marp-serve marp-html test
@@ -46,6 +46,11 @@ park-mcp-clients: ## Remove splunk-mcp-server from client configs (no secrets)
 restart: ## Restart Splunk container (no secrets required)
 	@$(DC) restart so1
 
+pull: ## Pull the compose images (SPLUNK_IMAGE from config.env; no secrets); then make up to recreate
+	@$(DC) pull
+	@echo "Images pulled. Run 'make up' to recreate containers on a changed image."
+	@echo "A new Splunk major version needs 'make clean-y && make up' (see docs/poc/CONFIGURATION.md)."
+
 clean: ## Remove volumes and .env (destructive; make clean-y or CLEAN_YES=1 skips prompt)
 	@echo "WARNING: removes containers, volumes, and $(ENV_OUT)."
 	@skip_confirm=0; \
@@ -65,7 +70,7 @@ clean-y: clean ## Same as clean without prompt (e.g. make clean-y && make up)
 logs: ## Follow Splunk logs (docker logs so1)
 	@docker logs -f so1 2>&1 || { echo "Hint: run make up"; exit 1; }
 
-config: ## Print resolved compose.yml (password and Splunkbase values as <set>)
+config: ## Print resolved compose.yml like docker compose config (secrets as <set>, missing ones as ""; STRICT=1 fails on missing)
 	@./scripts/compose-config.sh
 
 status: ## Container status and Splunk API probe
