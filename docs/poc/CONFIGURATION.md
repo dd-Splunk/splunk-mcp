@@ -44,6 +44,7 @@ Use this when changing the Splunk Enterprise image, Splunkbase app pins, or the 
 | `SPLUNKBASE_USERNAME` / `SPLUNKBASE_PASSWORD` | Splunkbase downloads |
 | `SPLUNK_APPS_URL` | Comma-separated package URLs (Splunkbase apps plus GitHub **`SA-S4R.spl`**) |
 | `TZ` | Container timezone from **`config.env`** |
+| `SPLUNK_LICENSE_URI` | Optional license file. Passed through unset; `make up` sets it to `/opt/splunk-licenses/splunk.lic` only when `licenses/splunk.lic` exists and is non-empty (see [Splunk license](#splunk-license-optional)) |
 
 **Ports**
 
@@ -53,6 +54,7 @@ Use this when changing the Splunk Enterprise image, Splunkbase app pins, or the 
 **Volumes**
 
 - Named volumes `so1-var` and `so1-etc` persist Splunk data and config.
+- `./licenses` is bind-mounted **read-only** at `/opt/splunk-licenses` (outside `/opt/splunk`, so the image's recursive chown never touches it). See [Splunk license](#splunk-license-optional).
 - **SA-S4R** is not bind-mounted. The image downloads [GitHub **`latest` `SA-S4R.spl`**](https://github.com/dd-Splunk/splunk-mcp/releases/download/latest/SA-S4R.spl) from **`SPLUNK_APPS_URL`** on the first start of an empty **`so1-etc`**. Recreate that volume to install the app or to pick up a newer package. Workshop edits belong in the installed app’s **`local/`** (inside the volume). Do not bind-mount the app **`:ro`** — the image **chowns** that path and fails with **`Errno 30`**. See [SA-S4R-APP.md](../s4r/SA-S4R-APP.md) § Install from GitHub `.spl`.
 
 **Claude logs (macOS, optional)**
@@ -82,6 +84,22 @@ services:
 ```
 
 Use only the blocks you need. If you remap **8089**, set **`SPLUNK_MCP_ENDPOINT`** (and re-run **`make update-mcp-clients`**) to the new URL. Do not commit secrets or machine-specific paths.
+
+### Splunk license (optional)
+
+Without a license file, Splunk Enterprise runs on its 60-day trial. To load your own (for example the NFR license, 50 GB/day):
+
+1. Copy the file to **`licenses/splunk.lic`**. The path is gitignored (`licenses/*`, `*.lic`); only **`licenses/README.md`** is tracked. Never commit a license.
+2. Run **`make up`**. **`scripts/compose-up.sh`** calls `load_license_env` (**`scripts/license-env.sh`**), which, when the file exists and is non-empty, runs `chmod a+r` on it (the `splunk` user, uid 41812, is not the host owner) and exports **`SPLUNK_LICENSE_URI=/opt/splunk-licenses/splunk.lic`**. Compose passes it to `so1`; the image installs the license while provisioning.
+3. Run **`make license`** to confirm the active group, type, quota, status, and expiry.
+
+Design notes:
+
+- **Optional and idempotent.** The mount is the *directory* `./licenses` (always present because `README.md` is tracked), so a missing `splunk.lic` never makes Docker create a directory in its place. `SPLUNK_LICENSE_URI` is set only when the file is present, so `make up` without a license behaves as before. An empty file only prints a warning.
+- **Existing value wins.** A `SPLUNK_LICENSE_URI` already in `.env` or the shell (for example an `https://` URL) is left alone.
+- **Changing the file** needs `make up` again: Compose recreates `so1` because its environment changed. A replaced file under the same name is picked up on the next container start (`make restart`).
+- **`docker-compose.override.yml`** from `scripts/cloud-bootstrap.sh` merges cleanly: it adds a cgroup volume (or `cgroup: host`) and the `so1-var` driver options, none of which overlap the license mount or variable. **`make config`** shows the resolved result.
+- Bare **`docker compose up`** does not run the loader, so it recreates `so1` without `SPLUNK_LICENSE_URI`; use **`make up`**.
 
 ### Service `splunk-init`
 
@@ -163,9 +181,10 @@ Changing the keychain password does not change a running stack: Splunk reads the
 | `update-mcp-client` | One client: `MCP_CLIENT=claude\|claude-code\|cursor` |
 | `verify-mcp-remote` | `scripts/mcp-client.sh verify` — client config + direct `tools/list` + **`npx mcp-remote` stdio** e2e (`MCP_VERIFY_CLIENT=all` by default; `all` skips clients without a `splunk-mcp-server` entry and fails only if none has one) |
 | `verify` | Runs `status`, then `verify-mcp-remote` |
-| `test` | Docker-free: MCP client JSON/YAML shape (`write-shape` / `verify-config` / `park`), secret loader, token mint and prune, admin curl auth, MCP auth stats, SA-S4R mode/payload unit tests, CIM Web mapping, `s4r_user` role and tool policy (`tests/*.sh`, `tests/test_s4r_mode.py`) |
+| `test` | Docker-free: MCP client JSON/YAML shape (`write-shape` / `verify-config` / `park`), secret loader, token mint and prune, admin curl auth, MCP auth stats, SA-S4R mode/payload unit tests, CIM Web mapping, `s4r_user` role and tool policy, optional Splunk license wiring (`tests/*.sh`, `tests/test_s4r_mode.py`) |
 | `check-splunkbase-pins` | Compare `compose.yml` `SPLUNK_APPS_URL` pins to Splunkbase `api/v1/app/<id>/release/` (no secrets). **MISSING** = next `make up` can 404. **`STRICT=1`** exits 1 on MISSING |
 | `demo-prep` | Runs **`check-splunkbase-pins`**, then `status`, then `verify-mcp-remote`, and prints the live-demo warm-stack reminder. Cursor **`/demo-prep`** also runs S4R mode + **`mcp-auth-failures`** |
+| `license` | `scripts/splunk-license.sh` — active license group, plus label, type, quota (GB/day), status, and expiry of every installed license, from `licenser/groups` and `licenser/licenses` via `splunk_curl` (admin password never in process args). Needs `.env` or `SPLUNK_ADMIN_PASSWORD` in the environment. Exits non-zero when Splunk is unreachable or no license is installed |
 | `mcp-auth-failures` | Admin `_internal` MCP auth/tool stats (last 30m). Needs `.env` or `SPLUNK_ADMIN_PASSWORD` in the environment. **`DETAIL=1`** prints raw failures. Not visible to `splunker` MCP |
 | `cloud-bootstrap` | `scripts/cloud-bootstrap.sh` — Cursor Cloud VM prep before `make up` (`CLOUD_BOOTSTRAP_ARGS` for flags) |
 | `restart` / `logs` / `status` | Lifecycle only (no secrets required) |

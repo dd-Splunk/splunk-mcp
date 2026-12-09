@@ -16,7 +16,7 @@ export ENV_OUT DC SPLUNK_IMAGE TZ
 .PHONY: help env up down restart clean clean-y logs status config demo-prep verify cloud-bootstrap \
 	park-mcp-clients update-mcp-clients update-mcp-client verify-mcp-remote mcp-auth-failures \
 	s4r-attack-nk-enable s4r-attack-nk-disable s4r-attack-nk-status \
-	check-splunkbase-pins marp-preview marp-serve marp-html test
+	check-splunkbase-pins license marp-preview marp-serve marp-html test
 
 help: ## Show targets
 	@awk 'BEGIN {FS = ":.*##"; printf "Splunk MCP PoC\n\n"} \
@@ -129,6 +129,9 @@ demo-prep: ## Pre-demo check: Splunkbase pins + status + MCP verify + warm-stack
 	@echo "Splunk Web: https://localhost:8000 | MCP: https://localhost:8089/services/mcp"
 	@echo "Cursor /demo-prep also checks S4R mode + make mcp-auth-failures."
 
+license: ## Show the active Splunk license (group, type, quota, status, expiry); needs .env or SPLUNK_ADMIN_PASSWORD
+	@./scripts/splunk-license.sh
+
 mcp-auth-failures: ## Admin _internal MCP auth stats, last 30m (DETAIL=1 for raw rows)
 	@./scripts/mcp-auth-failures.sh $(if $(filter 1,$(DETAIL)),--detail,)
 
@@ -148,7 +151,7 @@ s4r-attack-nk-disable: ## Disable NK purchase-attack Eventgen stanza via Splunk 
 s4r-attack-nk-status: ## Show whether NK attack Eventgen stanza is enabled
 	@./scripts/toggle-s4r-attack-nk.sh status
 
-test: ## Docker-free tests: MCP config shape, secret loader, token mint, admin curl auth, MCP auth stats, SA-S4R CIM Web mapping, SA-S4R role and tool policy, mcp_user capability grant, keychain .env, SA-S4R mode parse
+test: ## Docker-free tests: MCP config shape, secret loader, token mint, admin curl auth, MCP auth stats, SA-S4R CIM Web mapping, SA-S4R role and tool policy, mcp_user capability grant, keychain .env, optional Splunk license wiring, SA-S4R mode parse
 	@./tests/mcp-client-shape.sh
 	@./tests/with-splunk-env.sh
 	@./tests/mint-mcp-token.sh
@@ -159,6 +162,7 @@ test: ## Docker-free tests: MCP config shape, secret loader, token mint, admin c
 	@./tests/s4r-role.sh
 	@./tests/mcp-role-caps.sh
 	@./tests/s4r-tool-policy.sh
+	@./tests/splunk-license.sh
 	@./tests/env-from-keychain.sh
 	@python3 -m unittest discover -s tests -p 'test_*.py' -v
 

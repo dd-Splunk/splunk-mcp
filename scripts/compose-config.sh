@@ -42,8 +42,11 @@ if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
   source "${ROOT}/scripts/with-splunk-env.sh"
   # shellcheck source=scripts/load-config-env.sh
   source "${ROOT}/scripts/load-config-env.sh"
+  # shellcheck source=scripts/license-env.sh
+  source "${ROOT}/scripts/license-env.sh"
   with_splunk_env "$@"
   load_config_env
+  load_license_env >&2
 
   if [[ -z "${SPLUNK_ADMIN_PASSWORD:-}" || -z "${SPLUNKBASE_USER:-}" || -z "${SPLUNKBASE_PASS:-}" || -z "${SPLUNK_SPLUNKER_PASSWORD:-}" ]]; then
     echo "Error: SPLUNK_ADMIN_PASSWORD, SPLUNKBASE_USER, SPLUNKBASE_PASS, and SPLUNK_SPLUNKER_PASSWORD must be non-empty." >&2

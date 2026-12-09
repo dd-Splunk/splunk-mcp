@@ -24,6 +24,7 @@ Do not add Cloud MCP testing, endpoints, or secrets-handling paths to this repo 
   - `.env` (admin password, Splunkbase creds, splunker password; `chmod 600`; start from tracked **`.env.example`**)
   - `.cursor/mcp.json` and `.mcp.json` (Claude Code project config): gitignored and **`chmod 600`**. Current configs hold only the header-file path, but configs written before **`--header-file`** carry the token inline; **`make update-mcp-clients`** migrates them
   - The header file (**`~/.config/splunk-mcp/headers`**) holds the live bearer token; it lives outside the repo so a cloud-synced clone does not upload it
+- **Never commit a Splunk license.** The optional license goes in gitignored **`licenses/splunk.lic`** (`licenses/README.md` is the only tracked file there); **`make up`** loads it via **`SPLUNK_LICENSE_URI`** and **`make license`** reports the active license. Do not print its contents or signature.
 - **Do not paste tokens/passwords** into issues, PRs, or logs.
 - **Keep secrets out of process arguments** (any local user can read them with `ps`): admin REST calls use **`splunk_curl`** from **`scripts/splunk-api-env.sh`**, never `curl -u admin:…`; MCP clients use **`mcp-remote --header-file`**. **`make test`** catches `curl -u` with **`SPLUNK_ADMIN_PASSWORD`**.
 - **Keep changes idempotent**: `make up` / `splunk-init` should be safe to run repeatedly.
@@ -75,6 +76,7 @@ Workshop agent **roles** remain in **`.cursor/agents/`** (not skills). Do not du
 | Stack healthy? | `make status` — **`splunk-init`** line + **Splunk is ready ✓**; exits non-zero if init failed or Splunk is running but API not ready (exits **0** when stack is stopped) |
 | Image, timezone, and secrets loaded? | `make config` — resolved `compose.yml`; password and Splunkbase values print as `<set>` |
 | MCP client path OK? | `make verify-mcp-remote` (all clients) or `make verify-mcp-remote MCP_VERIFY_CLIENT=cursor` |
+| Active Splunk license? | `make license` — group, type, quota, status, expiry via `splunk_curl` (needs the stack up) |
 | Docker-free tests? | `make test` — MCP config shape, secret loader, token mint and prune, admin curl auth, MCP auth stats, SA-S4R mode parse, CIM Web mapping, `s4r_user` role and tool policy (no Splunk) |
 | Pre-demo / both checks? | `make demo-prep` (Splunkbase pins + status + verify + warm-stack reminder) or `make verify` (status then verify only) |
 | Init failed? | `docker logs splunk-init` (see **`docs/poc/TROUBLESHOOTING.md`**) |
