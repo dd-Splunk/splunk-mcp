@@ -44,14 +44,28 @@ if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
   source "${ROOT}/scripts/load-config-env.sh"
   # shellcheck source=scripts/license-env.sh
   source "${ROOT}/scripts/license-env.sh"
-  with_splunk_env "$@"
+  # Like 'docker compose config', print the resolved file even when secrets are missing.
+  # with_splunk_env exits when there is neither a file nor a password, so only call it when
+  # there is something to load. Missing secrets then show as "" instead of <set>.
+  if [[ -f "$ENV_OUT" || -n "${SPLUNK_ADMIN_PASSWORD:-}" || "${SPLUNK_MCP_ENV_LOADED:-}" == "1" ]]; then
+    with_splunk_env "$@"
+  else
+    echo "Note: no ${ENV_OUT} and no SPLUNK_ADMIN_PASSWORD in the environment (make env builds .env on macOS)." >&2
+  fi
   load_config_env
   load_license_env >&2
 
-  if [[ -z "${SPLUNK_ADMIN_PASSWORD:-}" || -z "${SPLUNKBASE_USER:-}" || -z "${SPLUNKBASE_PASS:-}" || -z "${SPLUNK_SPLUNKER_PASSWORD:-}" ]]; then
-    echo "Error: SPLUNK_ADMIN_PASSWORD, SPLUNKBASE_USER, SPLUNKBASE_PASS, and SPLUNK_SPLUNKER_PASSWORD must be non-empty." >&2
-    echo "Set them in ${ENV_OUT} (see .env.example) or export them." >&2
-    exit 1
+  missing=()
+  for var in SPLUNK_ADMIN_PASSWORD SPLUNKBASE_USER SPLUNKBASE_PASS SPLUNK_SPLUNKER_PASSWORD; do
+    [[ -n "${!var:-}" ]] || missing+=("$var")
+  done
+  if ((${#missing[@]} > 0)); then
+    echo "Warning: empty or unset: ${missing[*]} (shown as \"\" below; make up needs them)." >&2
+    # STRICT=1 (make config STRICT=1) keeps the old behavior: fail when any secret is missing.
+    if [[ "${STRICT:-0}" == "1" ]]; then
+      echo "Set them in ${ENV_OUT} (see .env.example) or export them." >&2
+      exit 1
+    fi
   fi
 
   echo "Resolved compose.yml. SPLUNK_PASSWORD, SPLUNK_ADMIN_PASSWORD, SPLUNKBASE_USERNAME, SPLUNKBASE_PASSWORD, and SPLUNK_SPLUNKER_PASSWORD are shown as <set>." >&2

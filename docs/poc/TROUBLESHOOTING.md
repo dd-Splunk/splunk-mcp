@@ -225,6 +225,14 @@ If the license is bad, remove `licenses/splunk.lic` and run `make up`: the stack
 
 ### Environment & Configuration Issues
 
+#### Issue: `docker compose pull` or `config` fails with `required variable SPLUNK_IMAGE is missing a value`
+
+**Error**: `error while interpolating services.so1.image: required variable SPLUNK_IMAGE is missing a value: set SPLUNK_IMAGE in config.env` (and the same for `TZ`).
+
+**Cause**: Compose auto-loads only `.env`. `SPLUNK_IMAGE` and `TZ` live in the tracked `config.env`, which the Makefile and `scripts/*.sh` load for you. A bare `docker compose …` command does not.
+
+**Solution**: use the Make targets. `make pull` updates the images without secrets, then `make up` recreates the containers. `make config` prints the resolved file like `docker compose config`; secrets that are not set show as `""` (run `make env` on macOS to rebuild `.env` after a `make clean-y`). A new Splunk major version also needs `make clean-y && make up`.
+
 #### Issue: `.env` missing or `SPLUNK_ADMIN_PASSWORD` not set
 
 **Error**: `need .env or SPLUNK_ADMIN_PASSWORD` or Compose reports an empty password.

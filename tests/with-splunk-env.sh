@@ -38,28 +38,31 @@ chmod +x "${TMP}/caller.sh"
 
 # .env is sourced in-process.
 printf '%s\n' 'SPLUNK_ADMIN_PASSWORD=your_password_here' >"${TMP}/dotenv"
-env -u SPLUNK_MCP_ENV_LOADED \
+out="$(env -u SPLUNK_MCP_ENV_LOADED \
   ENV_OUT="${TMP}/dotenv" \
   EXPECT=your_password_here \
   EXPECT_ARG=status \
-  "${TMP}/caller.sh" status | grep -qx 'ok' || die "dotenv did not load"
+  "${TMP}/caller.sh" status)" || die "dotenv did not load"
+grep -qx 'ok' <<<"$out" || die "dotenv did not load"
 
 # No file: an already-exported password is enough.
-env -u SPLUNK_MCP_ENV_LOADED \
+out="$(env -u SPLUNK_MCP_ENV_LOADED \
   ENV_OUT="${TMP}/missing.env" \
   SPLUNK_ADMIN_PASSWORD=your_splunker_password \
   EXPECT=your_splunker_password \
   EXPECT_ARG=status \
-  "${TMP}/caller.sh" status | grep -qx 'ok' || die "inherited env did not load"
+  "${TMP}/caller.sh" status)" || die "inherited env did not load"
+grep -qx 'ok' <<<"$out" || die "inherited env did not load"
 
 # .env wins over a different inherited value.
 printf '%s\n' 'SPLUNK_ADMIN_PASSWORD=from_file' >"${TMP}/dotenv"
-env -u SPLUNK_MCP_ENV_LOADED \
+out="$(env -u SPLUNK_MCP_ENV_LOADED \
   ENV_OUT="${TMP}/dotenv" \
   SPLUNK_ADMIN_PASSWORD=from_env \
   EXPECT=from_file \
   EXPECT_ARG=status \
-  "${TMP}/caller.sh" status | grep -qx 'ok' || die ".env did not override the environment"
+  "${TMP}/caller.sh" status)" || die ".env did not override the environment"
+grep -qx 'ok' <<<"$out" || die ".env did not override the environment"
 
 # Neither file nor password.
 if env -u SPLUNK_MCP_ENV_LOADED -u SPLUNK_ADMIN_PASSWORD \
@@ -102,6 +105,15 @@ grep -q 'load_config_env' "${ROOT}/scripts/compose-up.sh" || die "compose-up doe
 grep -q 'load_config_env' "${ROOT}/scripts/compose-config.sh" || die "compose-config does not load config.env"
 grep -q 'redact_compose_secrets' "${ROOT}/scripts/compose-config.sh" || die "compose-config does not redact secrets"
 
+# make pull must work without secrets: Compose does not read config.env itself, so the Makefile
+# (include + export of SPLUNK_IMAGE and TZ) is what lets a plain pull resolve the image.
+pull_plan="$(make -C "${ROOT}" -n pull 2>&1)" || die "make pull does not resolve: ${pull_plan}"
+grep -q 'docker compose pull' <<<"${pull_plan}" || die "make pull does not run docker compose pull"
+if grep -Eq 'compose-up|with-splunk-env|env-from-keychain' <<<"${pull_plan}"; then
+  die "make pull must not need secrets (found a secret loader in its recipe)"
+fi
+grep -Eq '^export .*SPLUNK_IMAGE' "${ROOT}/Makefile" || die "Makefile does not export SPLUNK_IMAGE for plain compose targets"
+
 # shellcheck source=scripts/compose-config.sh
 source "${ROOT}/scripts/compose-config.sh"
 redacted="$(printf '%s\n' \
@@ -112,14 +124,14 @@ redacted="$(printf '%s\n' \
   '    SPLUNKBASE_PASSWORD: '"'"'your_password_here'"'" \
   '    SPLUNK_SPLUNKER_PASSWORD: ""' \
   '    TZ: Europe/Brussels' | redact_compose_secrets)"
-printf '%s\n' "$redacted" | grep -qx '    image: splunk/splunk:10.6.0' || die "image line changed"
-printf '%s\n' "$redacted" | grep -qx '    TZ: Europe/Brussels' || die "timezone line changed"
-printf '%s\n' "$redacted" | grep -qx '    SPLUNK_PASSWORD: <set>' || die "so1 password not redacted"
-printf '%s\n' "$redacted" | grep -qx '    SPLUNK_ADMIN_PASSWORD: <set>' || die "password not redacted"
-printf '%s\n' "$redacted" | grep -qx '    SPLUNKBASE_USERNAME: <set>' || die "splunkbase user not redacted"
-printf '%s\n' "$redacted" | grep -qx '    SPLUNKBASE_PASSWORD: <set>' || die "splunkbase password not redacted"
-printf '%s\n' "$redacted" | grep -qx '    SPLUNK_SPLUNKER_PASSWORD: ""' || die "empty splunker password should stay empty"
-if printf '%s\n' "$redacted" | grep -q 'your_password_here'; then
+grep -qx '    image: splunk/splunk:10.6.0' <<<"$redacted" || die "image line changed"
+grep -qx '    TZ: Europe/Brussels' <<<"$redacted" || die "timezone line changed"
+grep -qx '    SPLUNK_PASSWORD: <set>' <<<"$redacted" || die "so1 password not redacted"
+grep -qx '    SPLUNK_ADMIN_PASSWORD: <set>' <<<"$redacted" || die "password not redacted"
+grep -qx '    SPLUNKBASE_USERNAME: <set>' <<<"$redacted" || die "splunkbase user not redacted"
+grep -qx '    SPLUNKBASE_PASSWORD: <set>' <<<"$redacted" || die "splunkbase password not redacted"
+grep -qx '    SPLUNK_SPLUNKER_PASSWORD: ""' <<<"$redacted" || die "empty splunker password should stay empty"
+if grep -q 'your_password_here' <<<"$redacted"; then
   die "redaction left a secret value"
 fi
 
@@ -140,11 +152,28 @@ chmod +x "${TMP}/fake-dc"
 rendered="$(ENV_OUT="${TMP}/dotenv" \
   CONFIG_ENV="${ROOT}/config.env" DC="${TMP}/fake-dc" \
   "${ROOT}/scripts/compose-config.sh")"
-printf '%s\n' "$rendered" | grep -qx "image: $(sed -n 's/^SPLUNK_IMAGE=//p' "${ROOT}/config.env")" \
+grep -qx "image: $(sed -n 's/^SPLUNK_IMAGE=//p' "${ROOT}/config.env")" <<<"$rendered" \
   || die "compose-config did not apply SPLUNK_IMAGE"
-printf '%s\n' "$rendered" | grep -qx 'SPLUNK_ADMIN_PASSWORD: <set>' || die "compose-config printed a password"
-if printf '%s\n' "$rendered" | grep -q 'your_password_here'; then
+grep -qx 'SPLUNK_ADMIN_PASSWORD: <set>' <<<"$rendered" || die "compose-config printed a password"
+if grep -q 'your_password_here' <<<"$rendered"; then
   die "compose-config output contained a secret"
+fi
+
+# Like 'docker compose config': with no secrets at all it still prints, unset secrets show as "",
+# and STRICT=1 restores the old failure.
+nosecrets="$(env -u SPLUNK_ADMIN_PASSWORD -u SPLUNK_MCP_ENV_LOADED \
+  ENV_OUT="${TMP}/does-not-exist.env" CONFIG_ENV="${ROOT}/config.env" DC="${TMP}/fake-dc" \
+  "${ROOT}/scripts/compose-config.sh" 2>"${TMP}/nosecrets.err")" \
+  || die "compose-config must print even when no secrets are set"
+grep -qx "image: $(sed -n 's/^SPLUNK_IMAGE=//p' "${ROOT}/config.env")" <<<"$nosecrets" \
+  || die "compose-config without secrets did not apply SPLUNK_IMAGE"
+grep -qx 'SPLUNK_ADMIN_PASSWORD: ""' <<<"$nosecrets" || die "unset secret should print as an empty string"
+grep -q '^Warning: empty or unset: SPLUNK_ADMIN_PASSWORD' "${TMP}/nosecrets.err" \
+  || die "compose-config did not warn about the missing secrets"
+if env -u SPLUNK_ADMIN_PASSWORD -u SPLUNK_MCP_ENV_LOADED STRICT=1 \
+  ENV_OUT="${TMP}/does-not-exist.env" CONFIG_ENV="${ROOT}/config.env" DC="${TMP}/fake-dc" \
+  "${ROOT}/scripts/compose-config.sh" >/dev/null 2>&1; then
+  die "STRICT=1 compose-config must fail when secrets are missing"
 fi
 if grep -E 'MLTK_ROLE|SPLUNK_MLTK_USER' \
   "${ROOT}/scripts/"*.sh "${ROOT}/compose.yml" >/dev/null; then

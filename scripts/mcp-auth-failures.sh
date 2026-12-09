@@ -41,7 +41,7 @@ run_export() {
 mcp_auth_failures() {
   local csv tool_calls failed
   csv="$(run_export "${SUMMARY_SPL}")"
-  if ! printf '%s\n' "$csv" | grep -q 'tool_calls'; then
+  if ! grep -q 'tool_calls' <<<"$csv"; then
     echo "Error: unexpected search export (Splunk up? admin auth?)" >&2
     exit 1
   fi
