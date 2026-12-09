@@ -161,6 +161,31 @@ make down && make clean && make up
 
 ---
 
+#### Issue: Splunk license not loaded (`make license` shows Enterprise Trial)
+
+**Symptom**: `make license` lists a `Splunk Enterprise Trial` license (or `active_group=Free`) instead of your license, or `so1` fails to start after adding `licenses/splunk.lic`.
+
+**Cause**:
+
+- `licenses/splunk.lic` is absent or empty, so `scripts/compose-up.sh` left `SPLUNK_LICENSE_URI` unset (it prints `Splunk license: none` or a warning).
+- `so1` was started without **`make up`** (for example bare `docker compose up`), or was not recreated after the file was added, so the container has no `SPLUNK_LICENSE_URI`.
+- The `splunk` user in the container cannot read the file (mode `600` on a Linux host). `make up` runs `chmod a+r` on it; re-run it if you copied the file afterwards.
+- The license is expired, or not valid for the image version in `config.env`: `make license` shows `status=EXPIRED` or `INVALID`; see `docker logs so1` and Splunk Web > Settings > Licensing.
+
+**Solution**:
+
+```bash
+ls -l licenses/splunk.lic                      # present, non-empty
+docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' so1 | grep SPLUNK_LICENSE_URI
+docker exec so1 ls -l /opt/splunk-licenses     # mounted and readable
+make up                                        # recreates so1 with the license setting
+make license
+```
+
+If the license is bad, remove `licenses/splunk.lic` and run `make up`: the stack falls back to the trial license. Never paste the license contents into issues or logs.
+
+---
+
 #### Issue: `wait-splunk-init` sits on `created` after `so1` is unhealthy
 
 **Error**: Compose prints `dependency failed to start: container so1 is unhealthy`, then `Waiting for splunk-init to finish… still running (6/180)…`

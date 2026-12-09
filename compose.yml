@@ -24,9 +24,16 @@ services:
       # start of an empty so1-etc volume.
       SPLUNK_APPS_URL: https://splunkbase.splunk.com/app/1924/release/8.2.2/download/,https://splunkbase.splunk.com/app/4353/release/1.8.26/download/,https://splunkbase.splunk.com/app/7931/release/2.2.0/download/,https://splunkbase.splunk.com/app/7245/release/2.4.0/download/,https://github.com/dd-Splunk/splunk-mcp/releases/download/latest/SA-S4R.spl
       TZ: ${TZ:?set TZ in config.env}
+      # Optional license file. Left unset (null value = pass through from the host only when
+      # set) unless scripts/compose-up.sh finds licenses/splunk.lic. Never set it to a path
+      # that does not exist: the image would fail to start.
+      SPLUNK_LICENSE_URI:
     volumes:
       - so1-var:/opt/splunk/var
       - so1-etc:/opt/splunk/etc
+      # Directory (not the file) so a missing splunk.lic never makes Docker create a
+      # directory in its place. Outside /opt/splunk, so the image's chown does not touch it.
+      - ./licenses:/opt/splunk-licenses:ro
       # SA-S4R is installed from SPLUNK_APPS_URL (GitHub latest .spl) into so1-etc.
       # - ${HOME}/Library/Logs/Claude:/var/log/claude_logs:rw
     ports:

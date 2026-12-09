@@ -53,6 +53,9 @@ __pycache__/
 # Splunk app local/ — instance overrides; not part of the packaged app
 SA-S4R/local/**
 *.lic
+# Splunk license dropped in by the user (licenses/README.md is tracked)
+licenses/*
+!licenses/README.md
 **/metadata/local.meta
 
 
