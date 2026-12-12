@@ -119,7 +119,7 @@ Runs after `so1` is **healthy**. Uses Alpine, installs `curl`, `jq`, and `bash`,
 
 ### Alert tools added in MCP Server 2.1
 
-`splunk_find_silent_alerts`, `splunk_get_alert_action_status`, and `splunk_get_fired_alert_results` are registered for **`splunker`**. The first two read **`_audit`** and **`_internal`**, which are restricted to admin roles by design, so they return errors for `splunker` (`splunk_find_silent_alerts` says *"The _audit index is required … It is disabled"* although the index is enabled). That is expected; this repo does not grant `splunker` access to them. `splunk_get_fired_alert_results` needs retained search-job results for the given `sid`.
+`splunk_find_silent_alerts`, `splunk_get_alert_action_status`, and `splunk_get_fired_alert_results` are registered for **`splunker`**. `splunk_find_silent_alerts` reads **`_audit`**, which is restricted to admin roles by design. For `splunker` it returns *"The _audit index is required … It is disabled"*, although the index is enabled. That is expected; this repo does not grant `splunker` access to it. Verified in the 2.2.0 end-to-end run. `splunk_get_alert_action_status` reads **`_internal`**, and that restriction is expected, but it was not verified: the run had no fired alert, so the tool only returned "No firing with sid" for an ad-hoc search sid. `splunk_get_fired_alert_results` needs retained search-job results for the given `sid`, and that was not verified either.
 
 ### Network and volumes
 

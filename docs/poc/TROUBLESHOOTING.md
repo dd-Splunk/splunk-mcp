@@ -400,11 +400,13 @@ On a fresh install the KV Store can take minutes to start. Registration waits up
 
 ---
 
-#### Issue: `saia_*` MCP tools fail with `'NoneType' object is not subscriptable`
+#### Issue: `saia_*` MCP tools fail
 
-**Symptom**: `saia_generate_spl`, `saia_explain_spl`, `saia_optimize_spl`, and `saia_ask_splunk_question` return `{"error": "'NoneType' object is not subscriptable"}`. `saia_find_data_source` returns `Agent Mode must be enabled to use /data_discovery`. Of the 33 Splunk MCP tools, 26 work for `splunker`. The other two (`splunk_find_silent_alerts`, `splunk_get_alert_action_status`) are permission-blocked; see [CONFIGURATION.md](CONFIGURATION.md#alert-tools-added-in-mcp-server-21).
+**Symptom**: `saia_generate_spl`, `saia_explain_spl`, `saia_optimize_spl`, and `saia_ask_splunk_question` return `{"code": "spl_copilot_internal_error", "error": "An unexpected error occurred."}`. Before the AI Assistant 2.4.0 pin (7245), they returned `{"error": "'NoneType' object is not subscriptable"}`. `saia_find_data_source` returns `Agent Mode must be enabled to use /data_discovery`.
 
-**Cause**: the **Splunk AI Assistant** app (7245, pinned in `compose.yml`) has no working connection to Splunk Cloud Services. Its log (`splunk_ai_assistant.log` in `/opt/splunk/var/log/splunk` inside `so1`) shows `SCS configs are not available properly for on-prem stack` and `Unable to load keys for signing Splunk JWT`. The repo does not configure this connection. Found during the Splunk MCP Server 2.2.0 end-to-end test on a fresh stack.
+Of the 33 Splunk MCP tools, 25 returned real data for `splunker` in the 2.2.0 end-to-end run. Five are the `saia_*` tools above. `splunk_find_silent_alerts` is blocked for `splunker` (it needs `_audit`). `splunk_get_alert_action_status` and `splunk_get_fired_alert_results` were not verified, because the stack had no fired alert to query. See [CONFIGURATION.md](CONFIGURATION.md#alert-tools-added-in-mcp-server-21).
+
+**Cause**: the **Splunk AI Assistant** app (7245, pinned in `compose.yml`) has no working connection to Splunk Cloud Services. The app log (`splunk_ai_assistant.log` in `/opt/splunk/var/log/splunk` inside `so1`) showed `SCS configs are not available properly for on-prem stack` and `Unable to load keys for signing Splunk JWT` with 2.3.6. Those lines were not re-checked after the 2.4.0 bump. The repo does not configure this connection.
 
 **Solution**: not automated and not verified here. Open the AI Assistant app in Splunk Web and complete its setup, then re-run the `saia_*` calls. Check the log above if they still fail. The rest of the MCP tools do not depend on this app.
 
